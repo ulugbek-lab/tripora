@@ -1,3 +1,4 @@
+import { MessagingModule } from './messaging/messaging.module';
 import { TravelAiModule } from './travel-ai/travel-ai.module';
 import { Module } from '@nestjs/common';
 import { MemberModule } from './member/member.module';
@@ -11,6 +12,7 @@ import { BoardArticleModule } from './board-article/board-article.module';
 
 @Module({
 	imports: [
+		MessagingModule,
 		TravelAiModule,
 		MemberModule,
 		AuthModule,
