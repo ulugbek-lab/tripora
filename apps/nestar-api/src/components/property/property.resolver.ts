@@ -40,7 +40,7 @@ export class PropertyResolver {
 
 	//AGENT
 	@Roles(MemberType.AGENT)
-	@UseGuards(WithoutGuard)
+	@UseGuards(RolesGuard)
 	@Mutation((returns) => Property)
 	public async updateProperty(
 		@Args('input') input: PropertyUpdate,
