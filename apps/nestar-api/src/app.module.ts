@@ -15,7 +15,7 @@ import { SocketModule } from './socket/socket.module';
 		ConfigModule.forRoot(), //.env
 		GraphQLModule.forRoot({
 			driver: ApolloDriver, // rest > graphQl
-			playground: true,
+			playground: process.env.NODE_ENV !== 'production',
 			uploads: false,
 			autoSchemaFile: true,
 			formatError: (error: T) => {
