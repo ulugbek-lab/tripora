@@ -47,13 +47,13 @@ export class SocketGateway implements OnGatewayInit {
 
 	public async handleConnection(client: WebSocket, req: any) {
 		const authMember = await this.retrieveAuth(req);
-		this.summaryClient++;
+		if (client.readyState !== WebSocket.OPEN) return;
 		if (!authMember) {
-			this.summaryClient--;
 			client.close(1008, 'Authentication required');
 			return;
 		}
 		this.clientsAuthMap.set(client, authMember);
+		this.summaryClient++;
 		const clientNick: string = authMember?.memberNick ?? 'Guest';
 
 		this.logger.verbose(`Connection [${clientNick}] & total: [${this.summaryClient}]`);
@@ -73,7 +73,7 @@ export class SocketGateway implements OnGatewayInit {
 
 	public async handleDisconnect(client: WebSocket) {
 		const authMember = this.clientsAuthMap.get(client);
-		if (!this.clientsAuthMap.has(client)) return;
+		if (!authMember) return;
 		this.summaryClient--;
 		this.clientsAuthMap.delete(client);
 
@@ -110,7 +110,7 @@ export class SocketGateway implements OnGatewayInit {
 
 	private boradcastMessage(sender: WebSocket, message: InfoPayload | MessagePayload) {
 		this.server.clients.forEach((client) => {
-			if (client !== sender && client.readyState === WebSocket.OPEN) {
+			if (client !== sender && this.clientsAuthMap.has(client) && client.readyState === WebSocket.OPEN) {
 				client.send(JSON.stringify(message));
 			}
 		});
@@ -118,7 +118,7 @@ export class SocketGateway implements OnGatewayInit {
 
 	private emitMessage(message: InfoPayload | MessagePayload) {
 		this.server.clients.forEach((client) => {
-			if (client.readyState === WebSocket.OPEN) {
+			if (this.clientsAuthMap.has(client) && client.readyState === WebSocket.OPEN) {
 				client.send(JSON.stringify(message));
 			}
 		});
