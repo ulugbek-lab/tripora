@@ -6,10 +6,15 @@ import { JwtModule } from '@nestjs/jwt';
 @Module({
 	imports: [
 		HttpModule,
-		JwtModule.register({
-			secret: `${process.env.SECRET_TOKEN}`,
+		JwtModule.registerAsync({
+			useFactory: () => {
+				const secret = process.env.SECRET_TOKEN;
+				if (!secret || secret.length < 32) throw new Error('SECRET_TOKEN must contain at least 32 characters');
+				return { secret,
 			signOptions: {
 				expiresIn: '30d',
+			},
+				};
 			},
 		}),
 	],
