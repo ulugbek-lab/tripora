@@ -15,7 +15,7 @@ export class LoggingInterceptor implements NestInterceptor {
 		} else if (requestType === 'graphql') {
 			// 1. Print request
 			const gqlContext = GqlExecutionContext.create(context);
-			this.logger.log(`${this.stringify(gqlContext.getContext().req.body)}`, 'REQUEST');
+			this.logger.log(`GraphQL ${gqlContext.getInfo().fieldName}`, 'REQUEST');
 
 			// 2. Error handling via Graphql
 			// 3. No errors, giving Response below
@@ -27,8 +27,5 @@ export class LoggingInterceptor implements NestInterceptor {
 			);
 		}
 		return next.handle();
-	}
-	private stringify(context: ExecutionContext): string {
-		return JSON.stringify(context).slice(0, 75);
 	}
 }
