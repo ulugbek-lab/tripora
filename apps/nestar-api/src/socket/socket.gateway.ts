@@ -9,13 +9,13 @@ import * as url from 'url';
 interface MessagePayload {
 	event: string;
 	text: string;
-	memberData: Member;
+	memberData: Partial<Member>;
 }
 
 interface InfoPayload {
 	event: string;
 	totalClients: number;
-	memberData: Member;
+	memberData: Partial<Member>;
 	action: string;
 }
 
@@ -39,7 +39,6 @@ export class SocketGateway implements OnGatewayInit {
 		try {
 			const parseUrl = url.parse(req.url, true);
 			const { token } = parseUrl.query;
-			console.log('token', token);
 			return await this.authService.verifyToken(token as string);
 		} catch (err) {
 			return null;
@@ -49,7 +48,12 @@ export class SocketGateway implements OnGatewayInit {
 	public async handleConnection(client: WebSocket, req: any) {
 		const authMember = await this.retrieveAuth(req);
 		this.summaryClient++;
-		this.clientsAuthMap.set(client, authMember as any);
+		if (!authMember) {
+			this.summaryClient--;
+			client.close(1008, 'Authentication required');
+			return;
+		}
+		this.clientsAuthMap.set(client, authMember);
 		const clientNick: string = authMember?.memberNick ?? 'Guest';
 
 		this.logger.verbose(`Connection [${clientNick}] & total: [${this.summaryClient}]`);
@@ -57,7 +61,7 @@ export class SocketGateway implements OnGatewayInit {
 		const infoMsg: InfoPayload = {
 			event: 'info',
 			totalClients: this.summaryClient,
-			memberData: authMember,
+			memberData: this.publicMember(authMember),
 			action: 'joined',
 		};
 
@@ -69,6 +73,7 @@ export class SocketGateway implements OnGatewayInit {
 
 	public async handleDisconnect(client: WebSocket) {
 		const authMember = this.clientsAuthMap.get(client);
+		if (!this.clientsAuthMap.has(client)) return;
 		this.summaryClient--;
 		this.clientsAuthMap.delete(client);
 
@@ -78,7 +83,7 @@ export class SocketGateway implements OnGatewayInit {
 		const infoMsg: InfoPayload = {
 			event: 'info',
 			totalClients: this.summaryClient,
-			memberData: authMember,
+			memberData: this.publicMember(authMember),
 			action: 'left',
 		};
 		this.boradcastMessage(client, infoMsg);
@@ -87,15 +92,20 @@ export class SocketGateway implements OnGatewayInit {
 	@SubscribeMessage('message')
 	public async handleMessage(client: any, payload: string): Promise<void> {
 		const authMember = this.clientsAuthMap.get(client);
-		const newMessage: MessagePayload = { event: 'message', text: payload, memberData: authMember };
+		if (!authMember || typeof payload !== 'string' || !payload.trim() || payload.length > 2000) return;
+		const newMessage: MessagePayload = { event: 'message', text: payload.trim(), memberData: this.publicMember(authMember) };
 
 		const clientNick: string = authMember?.memberNick ?? 'Guest';
-		this.logger.verbose(`NEW MESSAGE:[${clientNick}] ${payload}`);
+		this.logger.verbose(`NEW MESSAGE:[${clientNick}]`);
 
 		this.messagesList.push(newMessage);
 		if (this.messagesList.length >= 5) this.messagesList.splice(0, this.messagesList.length - 5);
 
 		this.emitMessage(newMessage);
+	}
+
+	private publicMember(member: Member): Partial<Member> {
+		return { _id: member._id, memberNick: member.memberNick, memberImage: member.memberImage, memberType: member.memberType };
 	}
 
 	private boradcastMessage(sender: WebSocket, message: InfoPayload | MessagePayload) {
